@@ -1,211 +1,127 @@
-name: Build Android APK
-
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
-
+name: Build APK
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Setup Project
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.2'
+      - name: Create App & Build
         run: |
-          mkdir -p app/src/main/res/values
           mkdir -p app/src/main/java/com/ikhlas/library
-
-          printf '%s\n' \
-            'pluginManagement {' \
-            '    repositories {' \
-            '        google()' \
-            '        mavenCentral()' \
-            '        gradlePluginPortal()' \
-            '    }' \
-            '}' \
-            'dependencyResolutionManagement {' \
-            '    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)' \
-            '    repositories {' \
-            '        google()' \
-            '        mavenCentral()' \
-            '    }' \
-            '}' \
-            'rootProject.name = "IkhlasLibrary"' \
-            'include ":app"' > settings.gradle
-
-          printf '%s\n' \
-            'plugins {' \
-            '    id "com.android.application" version "8.2.0" apply false' \
-            '    id "org.jetbrains.kotlin.android" version "1.9.20" apply false' \
-            '}' > build.gradle
-
-          printf '%s\n' \
-            'org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8' \
-            'android.useAndroidX=true' \
-            'kotlin.code.style=official' \
-            'android.nonTransitiveRClass=true' > gradle.properties
-
-          printf '%s\n' \
-            'plugins {' \
-            '    id "com.android.application"' \
-            '    id "org.jetbrains.kotlin.android"' \
-            '}' \
-            'android {' \
-            '    namespace "com.ikhlas.library"' \
-            '    compileSdk 34' \
-            '    defaultConfig {' \
-            '        applicationId "com.ikhlas.library"' \
-            '        minSdk 24' \
-            '        targetSdk 34' \
-            '        versionCode 1' \
-            '        versionName "1.0"' \
-            '    }' \
-            '    compileOptions {' \
-            '        sourceCompatibility JavaVersion.VERSION_1_8' \
-            '        targetCompatibility JavaVersion.VERSION_1_8' \
-            '    }' \
-            '    kotlinOptions {' \
-            '        jvmTarget = "1.8"' \
-            '    }' \
-            '}' \
-            'dependencies {' \
-            '    implementation "androidx.core:core-ktx:1.12.0"' \
-            '    implementation "androidx.appcompat:appcompat:1.6.1"' \
-            '    implementation "com.google.android.material:material:1.11.0"' \
-            '}' > app/build.gradle
-
-          printf '%s\n' \
-            '<?xml version="1.0" encoding="utf-8"?>' \
-            '<manifest xmlns:android="http://android.com">' \
-            '    <application' \
-            '        android:allowBackup="true"' \
-            '        android:label="اخلاص کتابتون"' \
-            '        android:supportsRtl="true"' \
-            '        android:theme="@style/Theme.IkhlasLibrary">' \
-            '        <activity android:name=".MainActivity" android:exported="true">' \
-            '            <intent-filter>' \
-            '                <action android:name="android.intent.action.MAIN" />' \
-            '                <category android:name="android.intent.category.LAUNCHER" />' \
-            '            </intent-filter>' \
-            '        </activity>' \
-            '        <activity android:name=".PdfActivity" android:exported="false" />' \
-            '    </application>' \
-            '</manifest>' > app/src/main/AndroidManifest.xml
-
-          printf '%s\n' \
-            '<?xml version="1.0" encoding="utf-8"?>' \
-            '<resources>' \
-            '    <style name="Theme.IkhlasLibrary" parent="Theme.MaterialComponents.DayNight.NoActionBar">' \
-            '        <item name="colorPrimary">#0D5C46</item>' \
-            '        <item name="colorPrimaryVariant">#083D2E</item>' \
-            '        <item name="colorOnPrimary">#FFFFFF</item>' \
-            '    </style>' \
-            '</resources>' > app/src/main/res/values/styles.xml
-
-          printf '%s\n' \
-            'package com.ikhlas.library' \
-            'import android.graphics.Bitmap' \
-            'import android.graphics.pdf.PdfRenderer' \
-            'import android.net.Uri' \
-            'import android.os.Bundle' \
-            'import android.os.ParcelFileDescriptor' \
-            'import android.view.Gravity' \
-            'import android.widget.*' \
-            'import androidx.appcompat.app.AppCompatActivity' \
-            'class PdfActivity : AppCompatActivity() {' \
-            '    private var pdfRenderer: PdfRenderer? = null' \
-            '    private var currentPage: PdfRenderer.Page? = null' \
-            '    private var pfd: ParcelFileDescriptor? = null' \
-            '    private var pageIndex = 0' \
-            '    private lateinit var imageView: ImageView' \
-            '    private lateinit var pageInfo: TextView' \
-            '    override fun onCreate(savedInstanceState: Bundle?) {' \
-            '        super.onCreate(savedInstanceState)' \
-            '        val root = LinearLayout(this).apply {' \
-            '            orientation = LinearLayout.VERTICAL' \
-            '            setBackgroundColor(0xFF1E1E1E.toInt())' \
-            '        }' \
-            '        imageView = ImageView(this).apply {' \
-            '            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)' \
-            '            scaleType = ImageView.ScaleType.FIT_CENTER' \
-            '            setBackgroundColor(0xFFFFFFFF.toInt())' \
-            '        }' \
-            '        val controls = LinearLayout(this).apply {' \
-            '            orientation = LinearLayout.HORIZONTAL' \
-            '            gravity = Gravity.CENTER' \
-            '            setPadding(16, 16, 16, 16)' \
-            '            setBackgroundColor(0xFF0D5C46.toInt())' \
-            '        }' \
-            '        val btnPrev = Button(this).apply { text = "مخکینۍ پاڼه" }' \
-            '        pageInfo = TextView(this).apply {' \
-            '            text = "1 / 1"' \
-            '            setTextColor(0xFFFFFFFF.toInt())' \
-            '            textSize = 16f' \
-            '            setPadding(32, 0, 32, 0)' \
-            '        }' \
-            '        val btnNext = Button(this).apply { text = "راتلونکې پاڼه" }' \
-            '        controls.addView(btnPrev)' \
-            '        controls.addView(pageInfo)' \
-            '        controls.addView(btnNext)' \
-            '        root.addView(imageView)' \
-            '        root.addView(controls)' \
-            '        setContentView(root)' \
-            '        try {' \
-            '            intent.getStringExtra("PDF_URI")?.let { uriStr ->' \
-            '                pfd = contentResolver.openFileDescriptor(Uri.parse(uriStr), "r")' \
-            '                pfd?.let {' \
-            '                    pdfRenderer = PdfRenderer(it)' \
-            '                    showPage(0)' \
-            '                }' \
-            '            }' \
-            '        } catch (e: Exception) {' \
-            '            Toast.makeText(this, "ستونزه راغله", Toast.LENGTH_SHORT).show()' \
-            '            finish()' \
-            '        }' \
-            '        btnPrev.setOnClickListener { if (pageIndex > 0) showPage(pageIndex - 1) }' \
-            '        btnNext.setOnClickListener {' \
-            '            pdfRenderer?.let { if (pageIndex < it.pageCount - 1) showPage(pageIndex + 1) }' \
-            '        }' \
-            '    }' \
-            '    private fun showPage(index: Int) {' \
-            '        pdfRenderer?.let { renderer ->' \
-            '            currentPage?.close()' \
-            '            pageIndex = index' \
-            '            currentPage = renderer.openPage(index)' \
-            '            val page = currentPage!!' \
-            '            val bitmap = Bitmap.createBitmap(page.width * 2, page.height * 2, Bitmap.Config.ARGB_8888)' \
-            '            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)' \
-            '            imageView.setImageBitmap(bitmap)' \
-            '            pageInfo.text = "${pageIndex + 1} / ${renderer.pageCount}"' \
-            '        }' \
-            '    }' \
-            '    override fun onDestroy() {' \
-            '        currentPage?.close()' \
-            '        pdfRenderer?.close()' \
-            '        pfd?.close()' \
-            '        super.onDestroy()' \
-            '    }' \
-            '}' > app/src/main/java/com/ikhlas/library/PdfActivity.kt
-
-          printf '%s\n' \
-            'package com.ikhlas.library' \
-            'import android.content.Intent' \
-            'import android.os.Bundle' \
-            'import android.view.Gravity' \
-            'import android.widget.*' \
-            'import androidx.activity.result.contract.ActivityResultContracts' \
-            'import androidx.appcompat.app.AppCompatActivity' \
-            'class MainActivity : AppCompatActivity() {' \
-            '    private val pickPdf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->' \
-            '        uri?.let {' \
-            '            startActivity(Intent(this, PdfActivity::class.java).putExtra("PDF_URI", it.toString()))' \
-            '        }' \
-            '    }' \
-            '    override fun onCreate(savedInstanceState: Bundle?) {' \
-            '        super.onCreate(savedInstanceState)' \
-            '        val root = LinearLayout(this).apply {' \
-            '            orientation = LinearLayout.VERTICAL' \
-            '            setBackgroundColor(0xFFF5F5F5.toInt())' \
-            '        }' \
-            '        val header = LinearLayout(this).apply {' \
-            '            orientation = LinearLayout.VERTICAL' \
-            '            gravity = Gravity.CENTER' \
+          cat << 'EOF' > settings.gradle
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = "IkhlasLibrary"
+          include ':app'
+          EOF
+          cat << 'EOF' > build.gradle
+          plugins { id 'com.android.application' version '8.2.0' apply false; id 'org.jetbrains.kotlin.android' version '1.9.20' apply false }
+          EOF
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m
+          android.useAndroidX=true
+          EOF
+          cat << 'EOF' > app/build.gradle
+          plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+          android {
+            namespace 'com.ikhlas.library'
+            compileSdk 34
+            defaultConfig { applicationId "com.ikhlas.library"; minSdk 24; targetSdk 34; versionCode 1; versionName "1.0" }
+            compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+            kotlinOptions { jvmTarget = '1.8' }
+          }
+          dependencies { implementation 'androidx.appcompat:appcompat:1.6.1' }
+          EOF
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <manifest xmlns:android="http://android.com">
+            <application android:label="اخلاص کتابتون" android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+              <activity android:name=".PdfActivity" android:exported="false"/>
+            </application>
+          </manifest>
+          EOF
+          cat << 'EOF' > app/src/main/java/com/ikhlas/library/MainActivity.kt
+          package com.ikhlas.library
+          import android.content.Intent
+          import android.os.Bundle
+          import android.view.Gravity
+          import android.widget.*
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.appcompat.app.AppCompatActivity
+          class MainActivity : AppCompatActivity() {
+            private val pickPdf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+              uri?.let { startActivity(Intent(this, PdfActivity::class.java).putExtra("PDF_URI", it.toString())) }
+            }
+            override fun onCreate(savedInstanceState: Bundle?) {
+              super.onCreate(savedInstanceState)
+              val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFFF5F5F5.toInt()) }
+              val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(32, 48, 32, 48); setBackgroundColor(0xFF0D5C46.toInt()) }
+              header.addView(TextView(this).apply { text = "اخلاص کتابتون"; textSize = 26f; setTextColor(0xFFFFFFFF.toInt()); gravity = Gravity.CENTER })
+              header.addView(TextView(this).apply { text = "علمي او ښوونیز افلاین کتابتون"; textSize = 14f; setTextColor(0xFFD4AF37.toInt()); gravity = Gravity.CENTER })
+              val btn = Button(this).apply { text = "له موبایل څخه PDF کتاب خلاصول"; textSize = 16f; setBackgroundColor(0xFF0D5C46.toInt()); setTextColor(0xFFFFFFFF.toInt()); setOnClickListener { pickPdf.launch(arrayOf("application/pdf")) } }
+              root.addView(header); root.addView(btn)
+              setContentView(root)
+            }
+          }
+          EOF
+          cat << 'EOF' > app/src/main/java/com/ikhlas/library/PdfActivity.kt
+          package com.ikhlas.library
+          import android.graphics.Bitmap
+          import android.graphics.pdf.PdfRenderer
+          import android.net.Uri
+          import android.os.Bundle
+          import android.os.ParcelFileDescriptor
+          import android.view.Gravity
+          import android.widget.*
+          import androidx.appcompat.app.AppCompatActivity
+          class PdfActivity : AppCompatActivity() {
+            private var pdfRenderer: PdfRenderer? = null
+            private var currentPage: PdfRenderer.Page? = null
+            private var pfd: ParcelFileDescriptor? = null
+            private var pageIndex = 0
+            private lateinit var imageView: ImageView
+            private lateinit var pageInfo: TextView
+            override fun onCreate(savedInstanceState: Bundle?) {
+              super.onCreate(savedInstanceState)
+              val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF1E1E1E.toInt()) }
+              imageView = ImageView(this).apply { layoutParams = LinearLayout.LayoutParams(-1, 0, 1f); scaleType = ImageView.ScaleType.FIT_CENTER; setBackgroundColor(0xFFFFFFFF.toInt()) }
+              val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(16, 16, 16, 16); setBackgroundColor(0xFF0D5C46.toInt()) }
+              val btnPrev = Button(this).apply { text = "مخکینۍ" }
+              pageInfo = TextView(this).apply { text = "1 / 1"; setTextColor(0xFFFFFFFF.toInt()); setPadding(32, 0, 32, 0) }
+              val btnNext = Button(this).apply { text = "راتلونکې" }
+              controls.addView(btnPrev); controls.addView(pageInfo); controls.addView(btnNext)
+              root.addView(imageView); root.addView(controls); setContentView(root)
+              try {
+                intent.getStringExtra("PDF_URI")?.let { uriStr ->
+                  pfd = contentResolver.openFileDescriptor(Uri.parse(uriStr), "r")
+                  pfd?.let { pdfRenderer = PdfRenderer(it); showPage(0) }
+                }
+              } catch (e: Exception) { finish() }
+              btnPrev.setOnClickListener { if (pageIndex > 0) showPage(pageIndex - 1) }
+              btnNext.setOnClickListener { pdfRenderer?.let { if (pageIndex < it.pageCount - 1) showPage(pageIndex + 1) } }
+            }
+            private fun showPage(index: Int) {
+              pdfRenderer?.let { renderer ->
+                currentPage?.close(); pageIndex = index; currentPage = renderer.openPage(index)
+                val page = currentPage!!
+                val bitmap = Bitmap.createBitmap(page.width * 2, page.height * 2, Bitmap.Config.ARGB_8888)
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                imageView.setImageBitmap(bitmap); pageInfo.text = "${pageIndex + 1} / ${renderer.pageCount}"
+              }
+            }
+            override fun onDestroy() { currentPage?.close(); pdfRenderer?.close(); pfd?.close(); super.onDestroy() }
+          }
+          EOF
+          gradle assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: IkhlasLibrary-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
