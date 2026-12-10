@@ -39,6 +39,7 @@ jobs:
           dependencies { implementation 'androidx.appcompat:appcompat:1.6.1' }
           EOF
           cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://android.com">
             <application android:label="اخلاص کتابتون" android:theme="@style/Theme.AppCompat.Light.NoActionBar">
               <activity android:name=".MainActivity" android:exported="true">
